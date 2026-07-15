@@ -3,5 +3,10 @@ dist/
 *.log
 .DS_Store
 
+# credentials for the server under test — never commit these
+.env
+.env.*
+!.env.example
+
 # local planning notes, not part of the published project
 PLAN.md

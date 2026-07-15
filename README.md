@@ -47,6 +47,15 @@ starts a server. The variable name is whatever that server documents (`TOKEN`,
 TOKEN=your-token npx mcp-surgeon lint --call -- npx -y your-mcp-server
 ```
 
+Or keep the keys in a local **`.env`** file — mcp-surgeon loads `.env` from the
+current directory and forwards it to the target. Copy `.env.example` to `.env`
+(already gitignored) and fill in the variables the server documents:
+
+```bash
+cp .env.example .env      # then edit .env
+npx mcp-surgeon lint --call -- npx -y your-mcp-server
+```
+
 No credentials are needed for the static pass (it only reads `tools/list`).
 They matter for `--call`, so tools run against a real, authenticated backend.
 

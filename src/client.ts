@@ -12,9 +12,10 @@ export interface TargetServer {
 
 /**
  * The env handed to the target subprocess. The SDK otherwise inherits only a
- * safe allowlist (PATH, HOME, …), so a server that needs a credential — e.g.
- * NOTION_TOKEN — would never receive it. A linter is run deliberately against a
- * chosen server, so we forward the caller's full env, exactly as MCP hosts do.
+ * safe allowlist (PATH, HOME, …), so a server that needs a credential from the
+ * environment (a TOKEN, an API_KEY, …) would never receive it. A linter is run
+ * deliberately against a chosen server, so we forward the caller's full env,
+ * exactly as MCP hosts do.
  */
 function inheritedEnv(): Record<string, string> {
   const env: Record<string, string> = {};

@@ -25,7 +25,26 @@ function usage(): never {
   process.exit(2);
 }
 
+/**
+ * Load a local `.env` (credentials for the server under test) into the
+ * environment so it reaches the target subprocess. Uses Node's built-in loader
+ * — no dependency — and is a no-op when the file or the API is absent, so real
+ * shell env still works and older Node still runs.
+ */
+function loadDotEnv(): void {
+  const load = (process as { loadEnvFile?: (path?: string) => void })
+    .loadEnvFile;
+  if (typeof load !== "function") return;
+  try {
+    load(".env");
+  } catch {
+    /* no .env in cwd — fine, use the shell environment as-is */
+  }
+}
+
 async function main() {
+  loadDotEnv();
+
   const argv = process.argv.slice(2);
   if (argv[0] !== "lint") usage();
 

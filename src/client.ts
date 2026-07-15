@@ -77,12 +77,19 @@ export function toToolInfos(raw: unknown[]): ToolInfo[] {
   const infos: ToolInfo[] = [];
   for (const t of raw) {
     if (!t || typeof t !== "object") continue;
-    const { name, description, inputSchema } = t as Record<string, unknown>;
+    const { name, description, inputSchema, annotations } = t as Record<
+      string,
+      unknown
+    >;
     if (typeof name !== "string") continue;
     infos.push({
       name,
       description: typeof description === "string" ? description : undefined,
       inputSchema,
+      annotations:
+        annotations && typeof annotations === "object"
+          ? (annotations as ToolInfo["annotations"])
+          : undefined,
     });
   }
   return infos;

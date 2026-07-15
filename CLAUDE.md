@@ -66,9 +66,9 @@ repair an MCP server for you.
 ## Roadmap (short)
 
 - **Now:** static rules over the RAW `tools/list` payload (schema rules see
-  what the SDK client would have rejected) + dynamic call harness (`--call`) —
-  `error-semantics` fires live — over stdio AND Streamable HTTP (`--header`,
-  `--insecure`) transports.
+  what the SDK client would have rejected) + dynamic call harness (`--call`,
+  or `--read-only` to skip write tools) — `error-semantics` fires live — over
+  stdio AND Streamable HTTP (`--header`, `--insecure`) transports.
 - **Next:** `mcp-surgeon test` snapshot API, GitHub Action.
 - **Later:** resources/prompts rules, `fixture-server` skill for generating bad
-  servers, read-only `--call` mode.
+  servers.

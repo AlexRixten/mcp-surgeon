@@ -2,7 +2,7 @@
 import { isUrl, toToolInfos, withServer } from "./client.js";
 import type { TargetServer } from "./client.js";
 import { runStaticRules } from "./runner.js";
-import { probeTools } from "./harness.js";
+import { isReadOnly, probeTools } from "./harness.js";
 import { formatReport, exitCode } from "./report.js";
 
 function usage(): never {
@@ -18,6 +18,9 @@ function usage(): never {
       "  --call            also invoke each tool once (minimal args derived from",
       "                    its schema) and lint the live responses. Opt-in: calls",
       "                    can have side effects on a real server.",
+      "  --read-only       like --call, but only invoke tools that are safe to",
+      "                    call (readOnlyHint, else a read-only name); skip the",
+      "                    rest. Implies --call.",
       "  --header 'K: V'   extra request header for an HTTP target (repeatable),",
       "                    e.g. --header 'Authorization: Bearer <token>'.",
       "  --insecure        skip TLS certificate verification for an HTTP target.",
@@ -26,6 +29,7 @@ function usage(): never {
       "Examples:",
       "  mcp-surgeon lint -- node dist/index.js",
       "  mcp-surgeon lint --call -- npx -y some-mcp-server",
+      "  mcp-surgeon lint --read-only -- https://host/mcp",
       "  mcp-surgeon lint --header 'Authorization: Bearer TOKEN' -- https://host/mcp",
     ].join("\n"),
   );
@@ -71,7 +75,8 @@ async function main() {
   const sep = argv.indexOf("--");
   if (sep === -1 || sep === argv.length - 1) usage();
   const flags = argv.slice(1, sep);
-  const call = flags.includes("--call");
+  const readOnly = flags.includes("--read-only");
+  const call = readOnly || flags.includes("--call"); // --read-only implies --call
   const [command, ...args] = argv.slice(sep + 1);
 
   // curl-style TLS bypass for testing self-signed HTTP servers. Blunt (affects
@@ -85,14 +90,27 @@ async function main() {
     ? { transport: "http", url: command, headers: parseHeaders(flags) }
     : { transport: "stdio", command, args };
 
+  let skipped: string[] = [];
   const findings = await withServer(target, async (api) => {
     const tools = toToolInfos(await api.listToolsRaw());
     const found = runStaticRules(tools);
-    if (call) found.push(...(await probeTools(api, tools)));
+    if (call) {
+      const callable = readOnly ? tools.filter(isReadOnly) : tools;
+      if (readOnly) {
+        skipped = tools.filter((t) => !isReadOnly(t)).map((t) => t.name);
+      }
+      found.push(...(await probeTools(api, callable)));
+    }
     return found;
   });
 
   console.log(formatReport(findings));
+  if (skipped.length > 0) {
+    console.log(
+      `\nread-only: skipped ${skipped.length} tool(s) that may have side ` +
+        `effects (${skipped.join(", ")}). Use --call to include them.`,
+    );
+  }
   process.exit(exitCode(findings));
 }
 

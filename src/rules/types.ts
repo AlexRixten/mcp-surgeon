@@ -15,11 +15,20 @@ export interface ToolResult {
   content?: Array<{ type: string; text?: string }>;
 }
 
+/** MCP tool behavior hints (all optional; a server may set none). */
+export interface ToolAnnotations {
+  /** The tool does not modify its environment. */
+  readOnlyHint?: boolean;
+  /** The tool may perform destructive updates (only meaningful if not read-only). */
+  destructiveHint?: boolean;
+}
+
 /** Minimal shape of a tool as returned by `tools/list`. */
 export interface ToolInfo {
   name: string;
   description?: string;
   inputSchema?: unknown;
+  annotations?: ToolAnnotations;
 }
 
 /** A static rule inspects the server's advertised surface (tools/resources/prompts). */

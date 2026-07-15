@@ -74,9 +74,16 @@ No credentials are needed for the static pass (it only reads `tools/list`).
 They matter for `--call`, so tools run against a real, authenticated backend.
 
 > **Safety.** `--call` invokes **every** tool, including ones that write or
-> delete. With valid credentials those calls hit your real data. Point it at a
-> throwaway or minimally-scoped account, not production. A read-only `--call`
-> mode is on the roadmap.
+> delete. With valid credentials those calls hit your real data. Use
+> **`--read-only`** to probe only tools that are safe to call (a `readOnlyHint`
+> annotation, or failing that a read-only name like `get_`/`list_`/`search_`);
+> the rest are skipped and listed. Point `--call` at a throwaway or
+> minimally-scoped account, never production.
+
+```bash
+# safe against a real server: only reads, never writes:
+npx mcp-surgeon lint --read-only -- https://host/mcp
+```
 
 ## Rules (v0)
 

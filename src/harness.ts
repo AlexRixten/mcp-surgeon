@@ -3,6 +3,27 @@ import type { ServerApi } from "./client.js";
 import { detectErrorSemantics } from "./rules/error-semantics.js";
 
 /**
+ * Conservative read-only verb prefixes. Used only as a fallback when the tool
+ * declares no annotations. A tool is included only if we have positive evidence
+ * it is safe — an unknown verb is treated as unsafe and skipped.
+ */
+const READ_ONLY_NAME =
+  /^(list|get|search|read|find|query|describe|fetch|count|lookup|ping|status|check)(_|$)/i;
+
+/**
+ * Is a tool safe to probe in read-only mode? Spec annotations are authoritative
+ * when present; otherwise fall back to a conservative name heuristic. Anything
+ * we cannot positively vouch for is treated as NOT read-only (skipped).
+ */
+export function isReadOnly(tool: ToolInfo): boolean {
+  const a = tool.annotations;
+  if (a?.readOnlyHint === true) return true; // spec: explicitly safe
+  if (a?.readOnlyHint === false) return false; // spec: explicitly not
+  if (a?.destructiveHint === true) return false; // spec: may destroy
+  return READ_ONLY_NAME.test(tool.name); // heuristic fallback
+}
+
+/**
  * Derive minimal arguments for a probe call from the tool's declared
  * inputSchema: fill ONLY `required` properties, with typed placeholders.
  * The probe should be the least intrusive call the schema allows.

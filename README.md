@@ -18,11 +18,13 @@ npx mcp-surgeon lint --call -- node dist/index.js  # + probe each tool live
 ```
 
 ```
-  ⚠ [tool-has-description] save_note: Tool "save_note" has no description. ...
-  ✖ [error-semantics] save_note: Tool "save_note" returned isError=false but
-    its text reads like a failure ("but record not found."). Callers will
-    treat this as success. Set isError:true on failure, or make the success
-    text unambiguous.
+  ✖ [error-semantics] sync_data: Tool "sync_data" returned isError=false but its
+    body is a self-declared error object ("...object":"error","message":"..."").
+    Programmatic callers will treat this as success. Set isError:true when the
+    operation fails.
+  ⚠ [error-semantics] save_note: Tool "save_note" returned isError=false but its
+    text reads like a failure ("...record not found..."). If this is an error,
+    set isError:true; if it is normal output, make the success text unambiguous.
 
 mcp-surgeon: 1 error(s), 1 warning(s).
 ```
@@ -33,11 +35,31 @@ have side effects on a real server.
 
 No Docker. No service. Just Node.
 
+## Servers that need credentials
+
+`mcp-surgeon` launches the target server as a subprocess and **forwards your
+shell environment to it** — exactly how an MCP host (Claude Desktop, Cursor)
+starts a server. The variable name is whatever that server documents (`TOKEN`,
+`API_KEY`, …); you set it, mcp-surgeon passes it through:
+
+```bash
+# set whatever variable the target server reads, then lint it:
+TOKEN=your-token npx mcp-surgeon lint --call -- npx -y your-mcp-server
+```
+
+No credentials are needed for the static pass (it only reads `tools/list`).
+They matter for `--call`, so tools run against a real, authenticated backend.
+
+> **Safety.** `--call` invokes **every** tool, including ones that write or
+> delete. With valid credentials those calls hit your real data. Point it at a
+> throwaway or minimally-scoped account, not production. A read-only `--call`
+> mode is on the roadmap.
+
 ## Rules (v0)
 
 | Rule | Severity | Catches |
 |---|---|---|
-| `error-semantics` | error | `isError:false` on a response that describes a failure (the silent lie) |
+| `error-semantics` | error / warning | A success envelope (`isError:false`) over a failure body. **error** when the body is a self-declared error object (`{"object":"error"}`, HTTP-ish status ≥ 400); **warning** when it only reads like a failure in prose. Severity tracks how sure the rule is. |
 | `tool-schema-valid` | error | Missing / non-object `inputSchema` |
 | `tool-has-description` | warning | Tools the model can't reason about |
 

@@ -10,6 +10,20 @@ export interface TargetServer {
   args: string[];
 }
 
+/**
+ * The env handed to the target subprocess. The SDK otherwise inherits only a
+ * safe allowlist (PATH, HOME, …), so a server that needs a credential — e.g.
+ * NOTION_TOKEN — would never receive it. A linter is run deliberately against a
+ * chosen server, so we forward the caller's full env, exactly as MCP hosts do.
+ */
+function inheritedEnv(): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (typeof value === "string") env[key] = value;
+  }
+  return env;
+}
+
 export interface ServerApi {
   /**
    * `tools/list` exactly as the server sent it — NOT validated or coerced by
@@ -52,6 +66,7 @@ export async function withServer<T>(
   const transport = new StdioClientTransport({
     command: target.command,
     args: target.args,
+    env: inheritedEnv(),
   });
   const client = new Client(
     { name: "mcp-surgeon", version: "0.0.0" },

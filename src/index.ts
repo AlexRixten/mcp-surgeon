@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { withServer } from "./client.js";
+import { toToolInfos, withServer } from "./client.js";
 import { runStaticRules } from "./runner.js";
 import { probeTools } from "./harness.js";
 import { formatReport, exitCode } from "./report.js";
@@ -36,7 +36,7 @@ async function main() {
   const [command, ...args] = argv.slice(sep + 1);
 
   const findings = await withServer({ command, args }, async (api) => {
-    const tools = await api.listTools();
+    const tools = toToolInfos(await api.listToolsRaw());
     const found = runStaticRules(tools);
     if (call) found.push(...(await probeTools(api, tools)));
     return found;

@@ -1,5 +1,6 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { ResultSchema } from "@modelcontextprotocol/sdk/types.js";
 import type { ToolInfo, ToolResult } from "./rules/types.js";
 
 export interface TargetServer {
@@ -10,8 +11,34 @@ export interface TargetServer {
 }
 
 export interface ServerApi {
-  listTools(): Promise<ToolInfo[]>;
+  /**
+   * `tools/list` exactly as the server sent it — NOT validated or coerced by
+   * the SDK. A linter must see the raw payload: the high-level client rejects
+   * an invalid `inputSchema` outright, so schema rules would never get to
+   * report it.
+   */
+  listToolsRaw(): Promise<unknown[]>;
   callTool(name: string, args: Record<string, unknown>): Promise<ToolResult>;
+}
+
+/**
+ * Narrow raw `tools/list` entries to the shape rules inspect. Entries without
+ * a string `name` are dropped (there is nothing to attach a finding to); a
+ * non-string `description` is treated as absent.
+ */
+export function toToolInfos(raw: unknown[]): ToolInfo[] {
+  const infos: ToolInfo[] = [];
+  for (const t of raw) {
+    if (!t || typeof t !== "object") continue;
+    const { name, description, inputSchema } = t as Record<string, unknown>;
+    if (typeof name !== "string") continue;
+    infos.push({
+      name,
+      description: typeof description === "string" ? description : undefined,
+      inputSchema,
+    });
+  }
+  return infos;
 }
 
 /**
@@ -33,9 +60,13 @@ export async function withServer<T>(
   await client.connect(transport);
   try {
     return await fn({
-      async listTools() {
-        const res = await client.listTools();
-        return res.tools as ToolInfo[];
+      async listToolsRaw() {
+        const res = await client.request(
+          { method: "tools/list", params: {} },
+          ResultSchema,
+        );
+        const tools = (res as { tools?: unknown }).tools;
+        return Array.isArray(tools) ? tools : [];
       },
       async callTool(name, args) {
         const res = await client.callTool({ name, arguments: args });

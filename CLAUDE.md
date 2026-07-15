@@ -65,12 +65,9 @@ repair an MCP server for you.
 
 ## Roadmap (short)
 
-- **Now:** static rules + dynamic call harness (`--call`) — `error-semantics` fires live — + stdio transport.
-- **Next:**
-  - **Lint the RAW `tools/list` response**, not the SDK-parsed one. The
-    high-level SDK client validates/coerces the response, so a server cannot
-    surface an invalid `inputSchema.type` through it — schema rules are only
-    reachable against the raw JSON-RPC payload. Use a low-level transport read.
-  - `mcp-surgeon test` snapshot API, GitHub Action.
+- **Now:** static rules over the RAW `tools/list` payload (schema rules see
+  what the SDK client would have rejected) + dynamic call harness (`--call`) —
+  `error-semantics` fires live — + stdio transport.
+- **Next:** `mcp-surgeon test` snapshot API, GitHub Action.
 - **Later:** Streamable HTTP transport, resources/prompts rules, `fixture-server`
   skill for generating bad servers.

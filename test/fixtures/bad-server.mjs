@@ -39,6 +39,13 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
         properties: { text: { type: "string" } },
       },
     },
+    // Violates tool-schema-valid: non-object input schema. Only visible via
+    // the RAW tools/list read — the SDK client would reject this outright.
+    {
+      name: "bad_schema",
+      description: "Broken on purpose: non-object input schema.",
+      inputSchema: { type: "string" },
+    },
   ],
 }));
 
@@ -46,6 +53,10 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   // Honest tool: clean success text — the harness must stay quiet on it.
   if (request.params.name === "search") {
     return { content: [{ type: "text", text: "Found 2 notes." }] };
+  }
+  // Honest failure: isError:true — also NOT a finding (the opposite of a lie).
+  if (request.params.name === "bad_schema") {
+    return { isError: true, content: [{ type: "text", text: "Invalid arguments." }] };
   }
   // save_note violates error-semantics: success envelope, failure body —
   // the LIVE silent failure the dynamic call harness exists to catch.

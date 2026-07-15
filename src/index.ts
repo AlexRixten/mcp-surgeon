@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import { toToolInfos, withServer } from "./client.js";
+import { isUrl, toToolInfos, withServer } from "./client.js";
+import type { TargetServer } from "./client.js";
 import { runStaticRules } from "./runner.js";
 import { probeTools } from "./harness.js";
 import { formatReport, exitCode } from "./report.js";
@@ -10,19 +11,38 @@ function usage(): never {
       "mcp-surgeon — lint your MCP server",
       "",
       "Usage:",
-      "  mcp-surgeon lint [--call] -- <command> [args...]",
+      "  mcp-surgeon lint [--call] [--header 'Name: Value']... -- <command> [args...]",
+      "  mcp-surgeon lint [--call] [--header 'Name: Value']... -- <https url>",
       "",
       "Options:",
-      "  --call   also invoke each tool once (minimal args derived from its",
-      "           schema) and lint the live responses. Opt-in: calls can have",
-      "           side effects on a real server.",
+      "  --call            also invoke each tool once (minimal args derived from",
+      "                    its schema) and lint the live responses. Opt-in: calls",
+      "                    can have side effects on a real server.",
+      "  --header 'K: V'   extra request header for an HTTP target (repeatable),",
+      "                    e.g. --header 'Authorization: Bearer <token>'.",
+      "  --insecure        skip TLS certificate verification for an HTTP target.",
+      "                    INSECURE — only for testing self-signed servers.",
       "",
       "Examples:",
       "  mcp-surgeon lint -- node dist/index.js",
       "  mcp-surgeon lint --call -- npx -y some-mcp-server",
+      "  mcp-surgeon lint --header 'Authorization: Bearer TOKEN' -- https://host/mcp",
     ].join("\n"),
   );
   process.exit(2);
+}
+
+/** Parse repeated `--header 'Name: Value'` flags into a header map. */
+function parseHeaders(flags: string[]): Record<string, string> {
+  const headers: Record<string, string> = {};
+  for (let i = 0; i < flags.length; i++) {
+    if (flags[i] !== "--header") continue;
+    const raw = flags[i + 1];
+    const colon = raw?.indexOf(":") ?? -1;
+    if (!raw || colon === -1) usage();
+    headers[raw.slice(0, colon).trim()] = raw.slice(colon + 1).trim();
+  }
+  return headers;
 }
 
 /**
@@ -54,7 +74,18 @@ async function main() {
   const call = flags.includes("--call");
   const [command, ...args] = argv.slice(sep + 1);
 
-  const findings = await withServer({ command, args }, async (api) => {
+  // curl-style TLS bypass for testing self-signed HTTP servers. Blunt (affects
+  // the whole process) but exactly what a one-shot lint needs; Node's own
+  // insecure-TLS warning to stderr is a feature here, not noise.
+  if (flags.includes("--insecure")) {
+    process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+  }
+
+  const target: TargetServer = isUrl(command)
+    ? { transport: "http", url: command, headers: parseHeaders(flags) }
+    : { transport: "stdio", command, args };
+
+  const findings = await withServer(target, async (api) => {
     const tools = toToolInfos(await api.listToolsRaw());
     const found = runStaticRules(tools);
     if (call) found.push(...(await probeTools(api, tools)));

@@ -5,7 +5,7 @@ import { runStaticRules } from "../src/runner.js";
 describe("raw tools/list read", () => {
   it("sees the invalid inputSchema the SDK client would have rejected", async () => {
     const findings = await withServer(
-      { command: "node", args: ["test/fixtures/bad-server.mjs"] },
+      { transport: "stdio", command: "node", args: ["test/fixtures/bad-server.mjs"] },
       async (api) => runStaticRules(toToolInfos(await api.listToolsRaw())),
     );
     expect(findings).toContainEqual(

@@ -1,13 +1,45 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { ResultSchema } from "@modelcontextprotocol/sdk/types.js";
+import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { ToolInfo, ToolResult } from "./rules/types.js";
 
-export interface TargetServer {
-  /** Executable that launches the server over stdio, e.g. "node". */
+/** A server launched as a subprocess and spoken to over stdio. */
+export interface StdioTarget {
+  transport: "stdio";
+  /** Executable that launches the server, e.g. "node". */
   command: string;
   /** Arguments, e.g. ["dist/index.js"]. */
   args: string[];
+}
+
+/** A remote server reached over Streamable HTTP at a URL. */
+export interface HttpTarget {
+  transport: "http";
+  url: string;
+  /** Extra request headers, e.g. { Authorization: "Bearer …" }. */
+  headers?: Record<string, string>;
+}
+
+export type TargetServer = StdioTarget | HttpTarget;
+
+/** True when a target string is a URL (→ HTTP transport) rather than a command. */
+export function isUrl(target: string): boolean {
+  return /^https?:\/\//i.test(target);
+}
+
+function buildTransport(target: TargetServer): Transport {
+  if (target.transport === "http") {
+    return new StreamableHTTPClientTransport(new URL(target.url), {
+      requestInit: target.headers ? { headers: target.headers } : undefined,
+    });
+  }
+  return new StdioClientTransport({
+    command: target.command,
+    args: target.args,
+    env: inheritedEnv(),
+  });
 }
 
 /**
@@ -57,18 +89,14 @@ export function toToolInfos(raw: unknown[]): ToolInfo[] {
 }
 
 /**
- * Connect to a target MCP server over stdio, hand a small API to `fn`, and
- * always close the transport afterwards.
+ * Connect to a target MCP server (stdio subprocess or HTTP URL), hand a small
+ * API to `fn`, and always close the transport afterwards.
  */
 export async function withServer<T>(
   target: TargetServer,
   fn: (api: ServerApi) => Promise<T>,
 ): Promise<T> {
-  const transport = new StdioClientTransport({
-    command: target.command,
-    args: target.args,
-    env: inheritedEnv(),
-  });
+  const transport = buildTransport(target);
   const client = new Client(
     { name: "mcp-surgeon", version: "0.0.0" },
     { capabilities: {} },

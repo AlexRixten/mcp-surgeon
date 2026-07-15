@@ -35,6 +35,20 @@ have side effects on a real server.
 
 No Docker. No service. Just Node.
 
+## Remote servers (HTTP)
+
+Point it at a URL instead of a command and mcp-surgeon connects over Streamable
+HTTP. Pass auth as headers; use `--insecure` for a self-signed test server:
+
+```bash
+npx mcp-surgeon lint -- https://host/mcp
+npx mcp-surgeon lint --header 'Authorization: Bearer TOKEN' -- https://host/mcp
+npx mcp-surgeon lint --insecure -- https://test-host/mcp   # skips TLS checks
+```
+
+`--insecure` disables TLS certificate verification — only for testing, never a
+public server.
+
 ## Servers that need credentials
 
 `mcp-surgeon` launches the target server as a subprocess and **forwards your

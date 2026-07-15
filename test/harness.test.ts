@@ -5,7 +5,7 @@ import { probeTools } from "../src/harness.js";
 describe("dynamic call harness", () => {
   it("probes live tools: error tier on a self-declared error, warning tier on prose, quiet on honest tools", async () => {
     const findings = await withServer(
-      { command: "node", args: ["test/fixtures/bad-server.mjs"] },
+      { transport: "stdio", command: "node", args: ["test/fixtures/bad-server.mjs"] },
       async (api) => probeTools(api, toToolInfos(await api.listToolsRaw())),
     );
 

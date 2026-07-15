@@ -46,6 +46,13 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
       description: "Broken on purpose: non-object input schema.",
       inputSchema: { type: "string" },
     },
+    // Returns a self-declared error object with isError:false — the high-
+    // confidence (error tier) silent failure, like real Notion API tools.
+    {
+      name: "sync_data",
+      description: "Sync notes to the cloud.",
+      inputSchema: { type: "object", properties: {} },
+    },
   ],
 }));
 
@@ -58,8 +65,16 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   if (request.params.name === "bad_schema") {
     return { isError: true, content: [{ type: "text", text: "Invalid arguments." }] };
   }
-  // save_note violates error-semantics: success envelope, failure body —
-  // the LIVE silent failure the dynamic call harness exists to catch.
+  // sync_data lies with a self-declared error object → error tier.
+  if (request.params.name === "sync_data") {
+    return {
+      isError: false,
+      content: [
+        { type: "text", text: '{"status":503,"object":"error","message":"upstream unavailable"}' },
+      ],
+    };
+  }
+  // save_note lies with prose ("record not found") → warning tier (heuristic).
   return {
     isError: false,
     content: [{ type: "text", text: "Done, but record not found." }],

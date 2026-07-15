@@ -3,16 +3,29 @@ import { toToolInfos, withServer } from "../src/client.js";
 import { probeTools } from "../src/harness.js";
 
 describe("dynamic call harness", () => {
-  it("fires error-semantics on a live silent failure, stays quiet on honest tools", async () => {
+  it("probes live tools: error tier on a self-declared error, warning tier on prose, quiet on honest tools", async () => {
     const findings = await withServer(
       { command: "node", args: ["test/fixtures/bad-server.mjs"] },
       async (api) => probeTools(api, toToolInfos(await api.listToolsRaw())),
     );
-    expect(findings).toHaveLength(1);
-    expect(findings[0]).toMatchObject({
-      rule: "error-semantics",
-      severity: "error",
-      target: "save_note",
-    });
+
+    // sync_data returns a self-declared error object with isError:false → error.
+    expect(findings).toContainEqual(
+      expect.objectContaining({
+        rule: "error-semantics",
+        severity: "error",
+        target: "sync_data",
+      }),
+    );
+    // save_note lies in prose → warning.
+    expect(findings).toContainEqual(
+      expect.objectContaining({
+        rule: "error-semantics",
+        severity: "warning",
+        target: "save_note",
+      }),
+    );
+    // search (clean) and bad_schema (isError:true) must not produce findings.
+    expect(findings).toHaveLength(2);
   });
 });

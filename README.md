@@ -13,15 +13,23 @@ in your terminal, in CI, in seconds.
 ## Quick start
 
 ```bash
-npx mcp-surgeon lint -- node dist/index.js
+npx mcp-surgeon lint -- node dist/index.js         # static pass
+npx mcp-surgeon lint --call -- node dist/index.js  # + probe each tool live
 ```
 
 ```
-  ⚠ [tool-has-description] no_desc: Tool "no_desc" has no description. ...
-  ✖ [tool-schema-valid] bad_schema: inputSchema.type must be "object" ...
+  ⚠ [tool-has-description] save_note: Tool "save_note" has no description. ...
+  ✖ [error-semantics] save_note: Tool "save_note" returned isError=false but
+    its text reads like a failure ("but record not found."). Callers will
+    treat this as success. Set isError:true on failure, or make the success
+    text unambiguous.
 
 mcp-surgeon: 1 error(s), 1 warning(s).
 ```
+
+`--call` invokes every tool once with minimal arguments derived from its
+schema and lints the live responses. It is opt-in because calling tools can
+have side effects on a real server.
 
 No Docker. No service. Just Node.
 
@@ -41,7 +49,8 @@ your agent to audit your MCP server.
 
 ## Status
 
-Early. `error-semantics` + static rules + stdio transport work today. Dynamic
-call harness, `mcp-surgeon test` snapshots, and a GitHub Action are next.
+Early. Static rules + the dynamic call harness (`--call`) work today —
+`error-semantics` fires on live silent failures. `mcp-surgeon test` snapshots
+and a GitHub Action are next.
 
 MIT.

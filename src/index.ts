@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { withServer } from "./client.js";
 import { runStaticRules } from "./runner.js";
+import { probeTools } from "./harness.js";
 import { formatReport, exitCode } from "./report.js";
 
 function usage(): never {
@@ -9,11 +10,16 @@ function usage(): never {
       "mcp-surgeon — lint your MCP server",
       "",
       "Usage:",
-      "  mcp-surgeon lint -- <command> [args...]",
+      "  mcp-surgeon lint [--call] -- <command> [args...]",
+      "",
+      "Options:",
+      "  --call   also invoke each tool once (minimal args derived from its",
+      "           schema) and lint the live responses. Opt-in: calls can have",
+      "           side effects on a real server.",
       "",
       "Examples:",
       "  mcp-surgeon lint -- node dist/index.js",
-      "  mcp-surgeon lint -- npx -y some-mcp-server",
+      "  mcp-surgeon lint --call -- npx -y some-mcp-server",
     ].join("\n"),
   );
   process.exit(2);
@@ -25,11 +31,15 @@ async function main() {
 
   const sep = argv.indexOf("--");
   if (sep === -1 || sep === argv.length - 1) usage();
+  const flags = argv.slice(1, sep);
+  const call = flags.includes("--call");
   const [command, ...args] = argv.slice(sep + 1);
 
   const findings = await withServer({ command, args }, async (api) => {
     const tools = await api.listTools();
-    return runStaticRules(tools);
+    const found = runStaticRules(tools);
+    if (call) found.push(...(await probeTools(api, tools)));
+    return found;
   });
 
   console.log(formatReport(findings));

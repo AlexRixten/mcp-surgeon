@@ -42,11 +42,17 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
   ],
 }));
 
-server.setRequestHandler(CallToolRequestSchema, async () => ({
-  // Violates error-semantics: success envelope, failure body. Reached once the
-  // dynamic call harness lands (roadmap).
-  isError: false,
-  content: [{ type: "text", text: "Done, but record not found." }],
-}));
+server.setRequestHandler(CallToolRequestSchema, async (request) => {
+  // Honest tool: clean success text — the harness must stay quiet on it.
+  if (request.params.name === "search") {
+    return { content: [{ type: "text", text: "Found 2 notes." }] };
+  }
+  // save_note violates error-semantics: success envelope, failure body —
+  // the LIVE silent failure the dynamic call harness exists to catch.
+  return {
+    isError: false,
+    content: [{ type: "text", text: "Done, but record not found." }],
+  };
+});
 
 await server.connect(new StdioServerTransport());

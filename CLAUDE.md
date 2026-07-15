@@ -24,6 +24,7 @@ src/
   index.ts          # CLI entry — `mcp-surgeon lint -- <command> [args...]`
   client.ts         # connect to a target MCP server over stdio (withServer)
   runner.ts         # run static rules over the tool surface
+  harness.ts        # derive probe args + call each tool live (--call)
   report.ts         # format findings + CI exit code
   rules/
     types.ts        # Finding / Severity / ToolInfo / ToolResult / StaticRule
@@ -44,7 +45,7 @@ npm test                 # vitest — every rule's fires/does-not-fire cases
 npm run doctor:fixture   # dogfood: lint the broken fixture server
 npm run build            # tsc -> dist/ (publishable bin)
 # lint any server:
-npx tsx src/index.ts lint -- node path/to/server.js
+npx tsx src/index.ts lint --call -- node path/to/server.js
 ```
 
 ## Skills
@@ -64,13 +65,12 @@ repair an MCP server for you.
 
 ## Roadmap (short)
 
-- **Now:** static rules + `error-semantics` (pure) + stdio transport.
+- **Now:** static rules + dynamic call harness (`--call`) — `error-semantics` fires live — + stdio transport.
 - **Next:**
   - **Lint the RAW `tools/list` response**, not the SDK-parsed one. The
     high-level SDK client validates/coerces the response, so a server cannot
     surface an invalid `inputSchema.type` through it — schema rules are only
     reachable against the raw JSON-RPC payload. Use a low-level transport read.
-  - Dynamic call harness (invoke tools with declared args, run `error-semantics`
-    live), `mcp-surgeon test` snapshot API, GitHub Action.
+  - `mcp-surgeon test` snapshot API, GitHub Action.
 - **Later:** Streamable HTTP transport, resources/prompts rules, `fixture-server`
   skill for generating bad servers.

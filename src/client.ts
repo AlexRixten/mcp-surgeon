@@ -1,6 +1,6 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import type { ToolInfo } from "./rules/types.js";
+import type { ToolInfo, ToolResult } from "./rules/types.js";
 
 export interface TargetServer {
   /** Executable that launches the server over stdio, e.g. "node". */
@@ -11,6 +11,7 @@ export interface TargetServer {
 
 export interface ServerApi {
   listTools(): Promise<ToolInfo[]>;
+  callTool(name: string, args: Record<string, unknown>): Promise<ToolResult>;
 }
 
 /**
@@ -35,6 +36,10 @@ export async function withServer<T>(
       async listTools() {
         const res = await client.listTools();
         return res.tools as ToolInfo[];
+      },
+      async callTool(name, args) {
+        const res = await client.callTool({ name, arguments: args });
+        return res as ToolResult;
       },
     });
   } finally {

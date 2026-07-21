@@ -38,12 +38,22 @@ No Docker. No service. Just Node.
 ## Remote servers (HTTP)
 
 Point it at a URL instead of a command and mcp-surgeon connects over Streamable
-HTTP. Pass auth as headers; use `--insecure` for a self-signed test server:
+HTTP. Use `--insecure` for a self-signed test server:
 
 ```bash
 npx mcp-surgeon lint -- https://host/mcp
 npx mcp-surgeon lint --header 'Authorization: Bearer TOKEN' -- https://host/mcp
 npx mcp-surgeon lint --insecure -- https://test-host/mcp   # skips TLS checks
+```
+
+**Auth from `.env`.** For an HTTP target, set `MCP_AUTH_TOKEN` (in your shell or
+a gitignored `.env`) and it is sent as `Authorization: Bearer <token>`. Use
+`MCP_AUTHORIZATION` to set the header verbatim for non-Bearer schemes. An
+explicit `--header 'Authorization: …'` overrides both.
+
+```bash
+# .env  →  MCP_AUTH_TOKEN=your-real-token
+npx mcp-surgeon lint --read-only -- https://host/mcp
 ```
 
 `--insecure` disables TLS certificate verification — only for testing, never a

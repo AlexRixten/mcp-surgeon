@@ -22,7 +22,9 @@ function usage(): never {
       "                    call (readOnlyHint, else a read-only name); skip the",
       "                    rest. Implies --call.",
       "  --header 'K: V'   extra request header for an HTTP target (repeatable),",
-      "                    e.g. --header 'Authorization: Bearer <token>'.",
+      "                    e.g. --header 'Authorization: Bearer <token>'. For an",
+      "                    HTTP target, MCP_AUTH_TOKEN (from env or .env) is sent",
+      "                    as 'Authorization: Bearer <token>' automatically.",
       "  --insecure        skip TLS certificate verification for an HTTP target.",
       "                    INSECURE — only for testing self-signed servers.",
       "",
@@ -47,6 +49,22 @@ function parseHeaders(flags: string[]): Record<string, string> {
     headers[raw.slice(0, colon).trim()] = raw.slice(colon + 1).trim();
   }
   return headers;
+}
+
+/**
+ * Auth for an HTTP target, sourced from the environment (so it can live in a
+ * gitignored `.env`): `MCP_AUTH_TOKEN` becomes `Authorization: Bearer <token>`,
+ * or `MCP_AUTHORIZATION` sets the header verbatim (non-Bearer schemes). An
+ * explicit `--header 'Authorization: …'` overrides both.
+ */
+function authHeaderFromEnv(): Record<string, string> {
+  if (process.env.MCP_AUTHORIZATION) {
+    return { Authorization: process.env.MCP_AUTHORIZATION };
+  }
+  if (process.env.MCP_AUTH_TOKEN) {
+    return { Authorization: `Bearer ${process.env.MCP_AUTH_TOKEN}` };
+  }
+  return {};
 }
 
 /**
@@ -86,8 +104,10 @@ async function main() {
     process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
   }
 
+  // Explicit --header wins over the env-sourced auth header.
+  const headers = { ...authHeaderFromEnv(), ...parseHeaders(flags) };
   const target: TargetServer = isUrl(command)
-    ? { transport: "http", url: command, headers: parseHeaders(flags) }
+    ? { transport: "http", url: command, headers }
     : { transport: "stdio", command, args };
 
   let skipped: string[] = [];

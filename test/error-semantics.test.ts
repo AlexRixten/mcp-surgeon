@@ -28,6 +28,32 @@ describe("error-semantics (silent-failure detector)", () => {
     expect(findings[0]?.severity).toBe("error");
   });
 
+  it("does NOT flag a JSON success envelope with an explicit error:null", () => {
+    // Regression: a real server envelope `{ ...data, error: null }` was flagged
+    // because the crude prose scan matched the literal word "error".
+    for (const text of [
+      '{"matches":[],"error":null}',
+      '{"count":390,"error":null}',
+      '{"history":[{"unit":"cm"}],"error":null}',
+    ]) {
+      expect(
+        detectErrorSemantics("list_food_entries", { isError: false, content: [{ type: "text", text }] }),
+      ).toHaveLength(0);
+    }
+  });
+
+  it("still flags a JSON envelope whose error field is a real object", () => {
+    const result = {
+      isError: false,
+      content: [{ type: "text", text: '{"history":null,"error":{"code":"biomarker_not_resolved"}}' }],
+    };
+    const findings = detectErrorSemantics("get_biomarker_history", result);
+    expect(findings).toHaveLength(1);
+    expect(findings[0].severity).toBe("error");
+    // Message names the exact code in full — no mid-word snippet truncation.
+    expect(findings[0].message).toContain('error.code: "biomarker_not_resolved"');
+  });
+
   it("flags failure-sounding PROSE as a WARNING, not an error", () => {
     // The real LinguaLeo bug: success envelope, prose failure body. We can only
     // guess from words here, so it is a warning — not a CI-failing error.

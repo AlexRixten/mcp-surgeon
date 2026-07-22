@@ -111,6 +111,7 @@ async function main() {
     : { transport: "stdio", command, args };
 
   let skipped: string[] = [];
+  let probed = 0;
   const findings = await withServer(target, async (api) => {
     const tools = toToolInfos(await api.listToolsRaw());
     const found = runStaticRules(tools);
@@ -119,12 +120,17 @@ async function main() {
       if (readOnly) {
         skipped = tools.filter((t) => !isReadOnly(t)).map((t) => t.name);
       }
+      probed = callable.length;
       found.push(...(await probeTools(api, callable)));
     }
     return found;
   });
 
-  console.log(formatReport(findings));
+  // Coverage only applies when we meant to probe; without --call a clean
+  // static report is exactly what it says it is.
+  console.log(
+    formatReport(findings, call ? { probed, skipped: skipped.length } : undefined),
+  );
   if (skipped.length > 0) {
     console.log(
       `\nread-only: skipped ${skipped.length} tool(s) that may have side ` +

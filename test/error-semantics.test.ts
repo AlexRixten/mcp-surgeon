@@ -19,6 +19,26 @@ describe("error-semantics (silent-failure detector)", () => {
     expect(findings[0].target).toBe("API-retrieve-a-data-source");
   });
 
+  it("flags a MISSING isError the same as isError:false", () => {
+    // Real capture, notion-mcp-server @ 2026-07-21, authenticated, asking for a
+    // syntactically valid but nonexistent page. The envelope omits `isError`
+    // entirely — per spec it defaults to false, i.e. success — while the body
+    // carries a 404 and names itself an error. Strongest repro we have: no
+    // "you sent garbage" defense, and the server clearly knows it failed.
+    const result = {
+      content: [
+        {
+          type: "text",
+          text: '{"status":404,"object":"error","code":"object_not_found","message":"Could not find page with ID: 00000000-0000-4000-8000-000000000000."}',
+        },
+      ],
+    };
+    const findings = detectErrorSemantics("API-retrieve-a-page", result);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.severity).toBe("error");
+    expect(findings[0]?.message).toContain("object_not_found");
+  });
+
   it("flags an HTTP-ish status >= 400 as an ERROR even without error words", () => {
     const result = {
       isError: false,

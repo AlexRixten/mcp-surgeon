@@ -22,6 +22,29 @@ describe("isReadOnly", () => {
   it("treats unknown verbs as unsafe (skip by default)", () => {
     expect(isReadOnly({ name: "frobnicate_widget" })).toBe(false);
   });
+
+  it("recognizes a read verb after a vendor/namespace prefix", () => {
+    // Regression: `tavily_search` and friends were skipped because the verb
+    // wasn't the leading segment, so `--read-only` degenerated to static-only
+    // on any server that namespaces its tools.
+    for (const name of ["tavily_search", "db_query", "notion-get", "firecrawl-search"]) {
+      expect(isReadOnly({ name })).toBe(true);
+    }
+  });
+
+  it("still skips writes that merely contain a read-ish word", () => {
+    // A mutating verb anywhere disqualifies the tool, and the vendor-prefix rule
+    // is limited to two segments — so trailing-object writes stay skipped.
+    for (const name of [
+      "mark_read", // seg0 is a write verb
+      "set_status", // seg0 is a write verb
+      "search_and_replace", // contains `replace`
+      "get_and_delete", // leads with `get` but deletes
+      "firecrawl_search_feedback", // 3 segs: trailing object hides a submit
+    ]) {
+      expect(isReadOnly({ name })).toBe(false);
+    }
+  });
 });
 
 describe("read-only filtering over the fixture", () => {

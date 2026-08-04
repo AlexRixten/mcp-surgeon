@@ -95,6 +95,29 @@ They matter for `--call`, so tools run against a real, authenticated backend.
 npx mcp-surgeon lint --read-only -- https://host/mcp
 ```
 
+## Probing with real data
+
+By default the probe fills required arguments with schema-derived placeholders
+(`"probe"`, `0`), so it mostly exercises a server's *not-found / invalid-input*
+branches. Those findings are real — the error path lies about success — but they
+are not the happy path. To probe with your data, map tool names to real
+arguments in a JSON file and pass `--args-file`:
+
+```json
+{
+  "get_page":  { "page_id": "263fc4a7-…-real-id" },
+  "get_user":  { "user_id": "b32d84e2-…-real-id" }
+}
+```
+
+```bash
+npx mcp-surgeon lint --read-only --args-file probes.json -- npx -y your-mcp-server
+```
+
+Listed tools are called with your arguments; unlisted tools keep placeholders.
+Every finding prints the exact call in its header — `get_page({"page_id":"probe"})`
+— so you can always tell which branch a finding came from.
+
 ## Rules (v0)
 
 | Rule | Severity | Catches |

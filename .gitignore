@@ -10,3 +10,6 @@ dist/
 
 # local planning notes, not part of the published project
 PLAN.md
+
+# real probe arguments for --args-file — may contain private ids
+probes.json

@@ -101,26 +101,80 @@ function placeholder(prop: unknown): unknown {
   }
 }
 
+/** Per-tool probe arguments, as supplied via `--args-file`. */
+export type ArgsOverrides = Record<string, Record<string, unknown>>;
+
 /**
- * Call every advertised tool once with derived args and run response rules on
- * the LIVE result. Opt-in via `lint --call`: invoking tools can have side
- * effects on a real server, so the static pass never does this implicitly.
+ * Parse and validate the content of an `--args-file`: a JSON object mapping
+ * tool name → arguments object. Real arguments let the probe hit a tool's
+ * happy path instead of the not-found/invalid-input branch that schema-derived
+ * placeholders usually land in.
+ */
+export function parseArgsOverrides(json: string): ArgsOverrides {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(json);
+  } catch {
+    throw new Error("--args-file is not valid JSON");
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error(
+      '--args-file must be a JSON object mapping tool name -> args, e.g. {"get_page":{"page_id":"123"}}',
+    );
+  }
+  for (const [tool, args] of Object.entries(parsed)) {
+    if (!args || typeof args !== "object" || Array.isArray(args)) {
+      throw new Error(
+        `--args-file: value for "${tool}" must be an object of arguments`,
+      );
+    }
+  }
+  return parsed as ArgsOverrides;
+}
+
+/**
+ * Template for an `--args-file`: every advertised tool mapped to the args the
+ * probe would use today (schema-derived placeholders). Written out by
+ * `--init-args-file`, then the user replaces placeholders with real values and
+ * re-runs with `--args-file`.
+ */
+export function scaffoldArgs(tools: ToolInfo[]): ArgsOverrides {
+  const out: ArgsOverrides = {};
+  for (const tool of tools) out[tool.name] = deriveArgs(tool.inputSchema);
+  return out;
+}
+
+/**
+ * Call every advertised tool once and run response rules on the LIVE result.
+ * Args come from `overrides` when the tool is listed there (real data, real
+ * branches), else are derived from the schema (placeholders). Opt-in via
+ * `lint --call`: invoking tools can have side effects on a real server, so the
+ * static pass never does this implicitly.
  */
 export async function probeTools(
   api: ServerApi,
   tools: ToolInfo[],
+  overrides?: ArgsOverrides,
 ): Promise<Finding[]> {
   const findings: Finding[] = [];
   for (const tool of tools) {
+    const args = overrides?.[tool.name] ?? deriveArgs(tool.inputSchema);
     let result: ToolResult;
     try {
-      result = await api.callTool(tool.name, deriveArgs(tool.inputSchema));
+      result = await api.callTool(tool.name, args);
     } catch {
       // A protocol-level failure (JSON-RPC error) is an HONEST signal — the
       // opposite of the silent lie error-semantics hunts. Not a finding.
       continue;
     }
-    findings.push(...detectErrorSemantics(tool.name, result));
+    // Attach the probe input to each finding so it can be judged in context
+    // (placeholder args often exercise a not-found/invalid-input branch).
+    findings.push(
+      ...detectErrorSemantics(tool.name, result).map((f) => ({
+        ...f,
+        probeArgs: args,
+      })),
+    );
   }
   return findings;
 }

@@ -30,14 +30,27 @@ export function formatReport(
     }
     return "✓ mcp-surgeon: no issues found.";
   }
-  const lines = findings.map(
-    (f) => `  ${ICON[f.severity]} [${f.rule}] ${f.target}: ${f.message}`,
-  );
+  const lines = findings.map((f) => {
+    // Live findings render the exact probe call in the header — stack-frame
+    // style, BEFORE the message, so the input is read first and never lost in
+    // a wrapped line. `({})` means called with no arguments. Static findings
+    // keep the bare target: no call happened.
+    const target = f.probeArgs
+      ? `${f.target}(${probeArgsJson(f.probeArgs)})`
+      : f.target;
+    return `  ${ICON[f.severity]} [${f.rule}] ${target}: ${f.message}`;
+  });
   const errors = findings.filter((f) => f.severity === "error").length;
   const warnings = findings.length - errors;
   lines.push("");
   lines.push(`mcp-surgeon: ${errors} error(s), ${warnings} warning(s).`);
   return lines.join("\n");
+}
+
+/** Probe args as one-line JSON, capped so a deep schema can't flood the header. */
+function probeArgsJson(args: Record<string, unknown>, max = 120): string {
+  const json = JSON.stringify(args);
+  return json.length > max ? `${json.slice(0, max)}…` : json;
 }
 
 /** Non-zero when any error-severity finding exists — CI-friendly. */

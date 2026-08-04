@@ -28,3 +28,34 @@ describe("formatReport — probe coverage", () => {
     expect(formatReport([])).toBe("✓ mcp-surgeon: no issues found.");
   });
 });
+
+describe("formatReport — probe call in the finding header", () => {
+  const finding = {
+    rule: "error-semantics",
+    severity: "error" as const,
+    target: "get_page",
+    message: "returned isError=false but its body declares an error.",
+  };
+
+  it("renders the exact probe call BEFORE the message, stack-frame style", () => {
+    const out = formatReport([{ ...finding, probeArgs: { page_id: "probe" } }]);
+    // The input comes first so it is read before the error and never lost
+    // after a long wrapped message.
+    expect(out).toContain(
+      '[error-semantics] get_page({"page_id":"probe"}): returned isError=false',
+    );
+  });
+
+  it("keeps the bare target on a static finding (no probe happened)", () => {
+    expect(formatReport([finding])).toContain("[error-semantics] get_page: ");
+  });
+
+  it("caps huge probe args so a deep schema can't flood the header", () => {
+    const out = formatReport([
+      { ...finding, probeArgs: { blob: "x".repeat(500) } },
+    ]);
+    const header = out.split("\n")[0]!;
+    expect(header).toContain("…");
+    expect(header.indexOf("):")).toBeLessThan(200);
+  });
+});

@@ -1,7 +1,16 @@
 {
   "name": "mcp-surgeon",
-  "version": "0.0.0",
+  "version": "0.1.0",
+  "author": "Aleksei Kharitonov",
   "description": "eslint + vitest for your MCP server — catches silent failures before your users do.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AlexRixten/mcp-surgeon.git"
+  },
+  "homepage": "https://github.com/AlexRixten/mcp-surgeon#readme",
+  "bugs": {
+    "url": "https://github.com/AlexRixten/mcp-surgeon/issues"
+  },
   "type": "module",
   "bin": {
     "mcp-surgeon": "./dist/index.js"
@@ -14,7 +23,8 @@
     "dev": "tsx src/index.ts",
     "test": "vitest run",
     "test:watch": "vitest",
-    "doctor:fixture": "tsx src/index.ts lint -- node test/fixtures/bad-server.mjs"
+    "doctor:fixture": "tsx src/index.ts lint -- node test/fixtures/bad-server.mjs",
+    "prepublishOnly": "npm run build"
   },
   "engines": {
     "node": ">=18"

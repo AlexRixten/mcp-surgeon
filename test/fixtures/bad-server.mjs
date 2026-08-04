@@ -37,6 +37,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
       inputSchema: {
         type: "object",
         properties: { text: { type: "string" } },
+        required: ["text"],
       },
     },
     // Violates tool-schema-valid: non-object input schema. Only visible via

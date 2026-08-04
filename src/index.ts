@@ -1,8 +1,15 @@
 #!/usr/bin/env node
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { isUrl, toToolInfos, withServer } from "./client.js";
 import type { TargetServer } from "./client.js";
 import { runStaticRules } from "./runner.js";
-import { isReadOnly, probeTools } from "./harness.js";
+import {
+  isReadOnly,
+  parseArgsOverrides,
+  probeTools,
+  scaffoldArgs,
+} from "./harness.js";
+import type { ArgsOverrides } from "./harness.js";
 import { formatReport, exitCode } from "./report.js";
 
 function usage(): never {
@@ -21,6 +28,14 @@ function usage(): never {
       "  --read-only       like --call, but only invoke tools that are safe to",
       "                    call (readOnlyHint, else a read-only name); skip the",
       "                    rest. Implies --call.",
+      "  --args-file <f>   JSON file mapping tool name -> real probe arguments,",
+      '                    e.g. {"get_page":{"page_id":"<real id>"}}. Listed',
+      "                    tools are called with YOUR data (hits the happy path);",
+      "                    unlisted tools keep schema-derived placeholders.",
+      "  --init-args-file <f>  write that file for you: every advertised tool",
+      "                    mapped to the placeholder args the probe would use.",
+      "                    Edit in real values, re-run with --args-file <f>.",
+      "                    Refuses to overwrite an existing file.",
       "  --header 'K: V'   extra request header for an HTTP target (repeatable),",
       "                    e.g. --header 'Authorization: Bearer <token>'. For an",
       "                    HTTP target, MCP_AUTH_TOKEN (from env or .env) is sent",
@@ -36,6 +51,36 @@ function usage(): never {
     ].join("\n"),
   );
   process.exit(2);
+}
+
+/** Read and validate the `--args-file <path>` flag, when present. */
+function argsOverridesFromFlags(flags: string[]): ArgsOverrides | undefined {
+  const i = flags.indexOf("--args-file");
+  if (i === -1) return undefined;
+  const path = flags[i + 1];
+  if (!path || path.startsWith("--")) usage();
+  let json: string;
+  try {
+    json = readFileSync(path, "utf8");
+  } catch {
+    throw new Error(`cannot read --args-file "${path}"`);
+  }
+  return parseArgsOverrides(json);
+}
+
+/** The `--init-args-file <path>` flag, when present. */
+function initArgsPathFromFlags(flags: string[]): string | undefined {
+  const i = flags.indexOf("--init-args-file");
+  if (i === -1) return undefined;
+  const path = flags[i + 1];
+  if (!path || path.startsWith("--")) usage();
+  // Refuse to clobber: the whole point of the file is the user's hand edits.
+  if (existsSync(path)) {
+    throw new Error(
+      `refusing to overwrite existing "${path}" — edit it and pass --args-file, or choose a new path`,
+    );
+  }
+  return path;
 }
 
 /** Parse repeated `--header 'Name: Value'` flags into a header map. */
@@ -110,10 +155,19 @@ async function main() {
     ? { transport: "http", url: command, headers }
     : { transport: "stdio", command, args };
 
+  const overrides = argsOverridesFromFlags(flags);
+  const initArgsPath = initArgsPathFromFlags(flags);
+
   let skipped: string[] = [];
   let probed = 0;
+  let scaffolded = 0;
   const findings = await withServer(target, async (api) => {
     const tools = toToolInfos(await api.listToolsRaw());
+    if (initArgsPath) {
+      const template = scaffoldArgs(tools);
+      writeFileSync(initArgsPath, `${JSON.stringify(template, null, 2)}\n`);
+      scaffolded = tools.length;
+    }
     const found = runStaticRules(tools);
     if (call) {
       const callable = readOnly ? tools.filter(isReadOnly) : tools;
@@ -121,7 +175,7 @@ async function main() {
         skipped = tools.filter((t) => !isReadOnly(t)).map((t) => t.name);
       }
       probed = callable.length;
-      found.push(...(await probeTools(api, callable)));
+      found.push(...(await probeTools(api, callable, overrides)));
     }
     return found;
   });
@@ -135,6 +189,13 @@ async function main() {
     console.log(
       `\nread-only: skipped ${skipped.length} tool(s) that may have side ` +
         `effects (${skipped.join(", ")}). Use --call to include them.`,
+    );
+  }
+  if (initArgsPath) {
+    console.log(
+      `\nwrote ${scaffolded} tool arg template(s) to ${initArgsPath} — ` +
+        `replace placeholders with real values, then re-run with ` +
+        `--args-file ${initArgsPath}.`,
     );
   }
   process.exit(exitCode(findings));

@@ -7,6 +7,13 @@ export interface Finding {
   message: string;
   /** What the problem is attached to: a tool name, a resource uri, or "server". */
   target: string;
+  /**
+   * For findings produced by a live probe: the exact arguments the tool was
+   * called with. Findings from placeholder args ("probe", 0) often land in a
+   * server's not-found/invalid-input branch — showing the input lets the
+   * reader judge that without re-deriving it. Absent on static findings.
+   */
+  probeArgs?: Record<string, unknown>;
 }
 
 /** A `tools/call` result, narrowed to what rules inspect. */
